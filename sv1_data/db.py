@@ -13,7 +13,6 @@ có chỗ nào khác trong SV1 tự tạo hoặc sửa bảng.
 """
 
 import argparse
-import os
 import re
 import sys
 from collections.abc import Mapping, Sequence
@@ -23,6 +22,7 @@ from pathlib import Path
 from sqlalchemy import Engine, create_engine, event, text
 from sqlalchemy.exc import SQLAlchemyError
 
+from common.config import load_settings
 from common.errors import AppError, ContractError, ResourceNotFoundError
 
 DATABASE_URL_ENV = "APP_DATABASE_URL"
@@ -42,7 +42,7 @@ class DatabaseError(AppError):
 
 
 def database_url_from_env(environ: Mapping[str, str] | None = None) -> str:
-    url = (environ if environ is not None else os.environ).get(DATABASE_URL_ENV, "").strip()
+    url = load_settings(environ).database_url
     if not url:
         raise ContractError(
             f"Chưa đặt biến môi trường {DATABASE_URL_ENV}.",

@@ -4,16 +4,16 @@ Implements `build_graph(dataset: DatasetSnapshot, patched_finding_ids: list[str]
 
 ## Compatibility
 
-- Uses **canonical** `DatasetSnapshot`, `Connection`, `ExploitRule` from `common.schemas` on `main`, and canonical errors/validation from `common.errors`, `sv1_data.service`.
-- `GraphConfig`, `AttackPath`, `GraphResult` are defined temporarily in `sv2_attack_graph.graph_models`, **because they do not exist yet in `common.schemas`**. Their fields follow ARCHITECTURE.md §6.5. Once the shared contract is approved, move these declarations to common and update imports; do not maintain duplicates.
+- Uses **canonical** `DatasetSnapshot`, `Connection`, `ExploitRule`, `GraphConfig`, `AttackPath`, `GraphResult` from `common.schemas`, and canonical errors/validation from `common.errors`, `sv1_data.service`.
+- `sv2_attack_graph.graph_models` only re-exports `GraphConfig`, `AttackPath`, `GraphResult` from `common.schemas` for backward compatibility (no duplicate schema definitions).
 - Only commit `sv2_attack_graph/`. Merge `origin/main` into your SV2 branch before testing, so canonical modules exist; do not copy common or SV1 from old ZIPs.
 
 ## Install & run (repository root)
 
 ```bash
-py -3.11 -m pip install 'pydantic>=2,<3' 'networkx>=3,<4' pytest
-py -3.11 -m pytest -q sv2_attack_graph/tests
-py -3.11 -m sv2_attack_graph.demo
+uv sync --locked
+uv run pytest -q tests/sv2_attack_graph/test_graph.py
+uv run python -m sv2_attack_graph.demo
 ```
 
 ## Model assumptions and limits
@@ -28,4 +28,4 @@ py -3.11 -m sv2_attack_graph.demo
 
 ## Handoff
 
-SV3/SV4 should call `sv2_attack_graph.build_graph`, not reimplement graph traversal. `GraphResult` schema migration to `common` is pending group approval.
+SV3/SV4 should call `sv2_attack_graph.service.build_graph`, not reimplement graph traversal. Canonical graph types are shared in `common.schemas`.
