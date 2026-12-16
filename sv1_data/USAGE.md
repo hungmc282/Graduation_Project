@@ -160,7 +160,9 @@ Phân bố điểm được hiệu chỉnh theo một báo cáo Trivy thật nê
 from sv1_data.asset_draft import apply_asset_attributes, validate_asset_attributes
 
 clean = validate_asset_attributes({"criticality": 4, "internet_facing": None})
-new_snapshot = apply_asset_attributes(dataset, "WEB01", clean)  # chỉ gọi sau khi người dùng xác nhận
+new_snapshot = apply_asset_attributes(
+    dataset, "WEB01", clean
+)  # chỉ gọi sau khi người dùng xác nhận
 ```
 
 Chỉ bốn thuộc tính được phép (`asset_type`, `internet_facing`, `criticality`, `sensitive_data`),
@@ -201,8 +203,7 @@ Test chạy không cần mạng và không cần Docker (cơ sở dữ liệu d�
   có mã CVE thì không có điểm và không được làm giàu EPSS, KEV.
 - KEV lấy từ bản sao GitHub của CISA (`docs/decisions/sv1-0002-*.md`).
 - Dữ liệu EPSS đổi hằng ngày nên `dataset_id` có thể đổi mỗi ngày: đúng với quy tắc vì nội dung đã đổi.
-- Chưa đọc cấu hình tập trung qua `common/config.py` (chưa có); `sv1_data/db.py` đọc biến môi trường
-  trực tiếp.
+- Cấu hình biến môi trường (`APP_DATABASE_URL`) được đọc tập trung qua `common/config.py`.
 
 ## Xử lý sự cố thường gặp
 

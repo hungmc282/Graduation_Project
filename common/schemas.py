@@ -88,3 +88,104 @@ class DatasetSnapshot(_CanonicalModel):
     findings: list[Finding]
     connections: list[Connection]
     exploit_rules: list[ExploitRule]
+
+
+class GraphConfig(_CanonicalModel):
+    model_version: str = Field(min_length=1)
+    entry_point_ids: list[str]
+    target_asset_ids: list[str]
+    max_depth: int = Field(gt=0)
+    max_paths: int = Field(gt=0)
+
+
+class AttackPath(_CanonicalModel):
+    path_id: str = Field(min_length=1)
+    target_asset_id: str = Field(min_length=1)
+    asset_ids: list[str]
+    rule_ids: list[str]
+    finding_ids: list[str]
+
+
+class GraphResult(_CanonicalModel):
+    schema_version: str
+    dataset_id: str
+    graph_model_version: str
+    patched_finding_ids: list[str]
+    entry_point_ids: list[str]
+    target_asset_ids: list[str]
+    paths: list[AttackPath]
+    search_complete: bool
+    warnings: list[str]
+
+
+class RiskConfig(_CanonicalModel):
+    model_version: str = Field(min_length=1)
+    ranking_metric: Literal["critical_paths_blocked", "remediation_impact"]
+    parameters: dict[str, float]
+
+
+class PriorityItem(_CanonicalModel):
+    finding_id: str
+    asset_id: str
+    cvss_score: float | None = Field(ge=0, le=10)
+    paths_before: int = Field(ge=0)
+    paths_after: int = Field(ge=0)
+    paths_blocked: int = Field(ge=0)
+    blocked_path_ids: list[str]
+    risk_after: float | None = Field(ge=0)
+    remediation_impact: float | None
+    priority_rank: int | None = Field(ge=1)
+    reason_codes: list[str]
+
+
+class AnalysisResult(_CanonicalModel):
+    schema_version: str
+    dataset_id: str
+    analysis_id: str
+    created_at: AwareDatetime
+    graph_model_version: str
+    risk_model_version: str
+    config_hash: str
+    patched_finding_ids: list[str]
+    target_asset_ids: list[str]
+    ranking_metric: Literal["critical_paths_blocked", "remediation_impact"]
+    risk_score_status: Literal["not_implemented", "complete", "incomplete"]
+    risk_before: float | None = Field(ge=0)
+    baseline_cvss_order: list[str]
+    results: list[PriorityItem]
+    warnings: list[str]
+
+
+ExplanationStatus = Literal["ok", "unavailable", "invalid_output"]
+
+
+class ExplanationRequest(_CanonicalModel):
+    """Đầu vào cho facade `explain_analysis` của SV4 (ARCHITECTURE.md, mục 6.7)."""
+
+    analysis: AnalysisResult
+    graph_result: GraphResult
+    selected_finding_ids: list[str]
+
+
+class ExplanationResult(_CanonicalModel):
+    """Đầu ra có kiểm tra provenance cho giải thích LLM (ARCHITECTURE.md, mục 6.7)."""
+
+    schema_version: str
+    analysis_id: str = Field(min_length=1)
+    status: ExplanationStatus
+    text: str
+    referenced_finding_ids: list[str]
+    missing_information: list[str]
+    model_id: str
+    prompt_version: str = Field(min_length=1)
+    warnings: list[str]
+
+
+class AssetExtractionDraft(_CanonicalModel):
+    """Bản nháp thuộc tính tài sản do LLM đề xuất, chờ xác nhận và SV1 validate."""
+
+    draft_id: str = Field(min_length=1)
+    description: str = Field(min_length=1)
+    proposed_attributes: dict[str, str | bool | int | None]
+    field_evidence: dict[str, list[str]]
+    missing_fields: list[str]
