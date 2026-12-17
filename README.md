@@ -30,6 +30,8 @@ cd /Users/hungmc/Graduation_Project/Graduation_Project
 uv sync --locked
 # Dashboard chính: tài sản, phân tích, mô phỏng vá, báo cáo và AI
 .venv/bin/python -m streamlit run sv4_app_llm/app.py
+# FastAPI backend (/api/v1 + Swagger UI tại /docs)
+.venv/bin/uvicorn sv4_app_llm.api:app --host 127.0.0.1 --port 8000
 # Kiểm tra lint/format và chạy toàn bộ bộ test offline
 .venv/bin/ruff check .
 .venv/bin/ruff format --check .
