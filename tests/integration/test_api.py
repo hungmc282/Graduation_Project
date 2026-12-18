@@ -190,7 +190,11 @@ def test_explanations_endpoint_ok_unavailable_and_validation(api_client):
     with patch("sv4_app_llm.service.ask_ollama", side_effect=ValueError("Ollama offline")):
         off_resp = api_client.post(
             "/api/v1/explanations",
-            json={"analysis_id": analysis_id, "selected_finding_ids": ["F01"]},
+            json={
+                "analysis_id": analysis_id,
+                "selected_finding_ids": ["F02"],
+                "question": "Giải thích F02 khi Ollama tắt",
+            },
         )
     assert off_resp.status_code == 200
     offline = ExplanationResult.model_validate_json(off_resp.text)

@@ -61,14 +61,16 @@ def test_the_repository_ships_the_first_migration() -> None:
 
 
 def test_migrations_create_every_table(engine: Engine) -> None:
-    assert apply_migrations(engine) == ["0001_sv1_source_data.sql"]
+    expected_files = [p.name for p in list_migration_files()]
+    assert apply_migrations(engine) == expected_files
     assert EXPECTED_TABLES <= set(inspect(engine).get_table_names())
 
 
 def test_applying_twice_does_nothing_the_second_time(engine: Engine) -> None:
+    expected_files = {p.name for p in list_migration_files()}
     apply_migrations(engine)
     assert apply_migrations(engine) == []
-    assert applied_versions(engine) == {"0001_sv1_source_data.sql"}
+    assert applied_versions(engine) == expected_files
 
 
 def test_only_new_files_are_applied_later(engine: Engine, tmp_path: Path) -> None:
