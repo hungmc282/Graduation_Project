@@ -5,7 +5,7 @@ import json
 
 import streamlit as st
 
-from sv4_app_llm.reports.export import export_json, export_markdown
+from sv4_app_llm.reports.export import export_csv, export_json, export_markdown, export_pdf
 from sv4_app_llm.services.enterprise import (
     records_of,
     save_declared_connection,
@@ -356,7 +356,7 @@ def analysis_page(workspace, envelope, reason, before):
         st.json(envelope["report"]["graph"])
 
 
-def reports_page(envelope):
+def reports_page(envelope, workspace=None):
     if envelope:
         with st.container(border=True):
             st.subheader("Báo cáo đang xem", anchor=False)
@@ -364,18 +364,49 @@ def reports_page(envelope):
             st.caption(
                 f"{analysis['dataset_id']} · Đích: {', '.join(analysis['target_asset_ids'])}"
             )
-            cols = st.columns(3)
-            if cols[0].button("Lưu báo cáo", type="primary"):
+            report_type = st.radio(
+                "Loại báo cáo",
+                ["technical", "executive"],
+                format_func=lambda x: (
+                    "Báo cáo kỹ thuật (đầy đủ đường tấn công, lý do, provenance)"
+                    if x == "technical"
+                    else "Báo cáo quản trị (tóm tắt rủi ro & thứ tự ưu tiên)"
+                ),
+                horizontal=True,
+                key="rd_report_type",
+            )
+            suffix = f"{analysis['dataset_id']}-{report_type}"
+            cols = st.columns(5)
+            if cols[0].button("Lưu báo cáo", type="primary", width="stretch"):
                 save_record("analysis", "Phân tích " + analysis["dataset_id"], envelope)
                 st.success("Đã lưu kết quả và bằng chứng của phương án này.")
             cols[1].download_button(
-                "Xuất JSON", export_json(envelope), "analysis.json", "application/json"
+                "Xuất PDF",
+                export_pdf(envelope, report_type=report_type, workspace=workspace),
+                f"{suffix}.pdf",
+                "application/pdf",
+                width="stretch",
             )
             cols[2].download_button(
+                "Xuất CSV",
+                export_csv(envelope, report_type=report_type),
+                f"{suffix}.csv",
+                "text/csv",
+                width="stretch",
+            )
+            cols[3].download_button(
                 "Xuất Markdown",
-                export_markdown(envelope),
-                "analysis.md",
+                export_markdown(envelope, report_type=report_type),
+                f"{suffix}.md",
                 "text/markdown",
+                width="stretch",
+            )
+            cols[4].download_button(
+                "Xuất JSON",
+                export_json(envelope),
+                f"{analysis['dataset_id']}.json",
+                "application/json",
+                width="stretch",
             )
     else:
         st.info(

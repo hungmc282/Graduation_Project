@@ -36,11 +36,14 @@ from common.schemas import (
 from sv1_data.db import DatabaseError
 from sv2_attack_graph.service import build_graph
 from sv3_risk.service import analyze
-from sv4_app_llm.service import explain_analysis
+from sv4_app_llm.service import EXPLANATION_FACADE_PROMPT_VERSION, explain_analysis
 from sv4_app_llm.services.api_store import (
+    explanation_cache_key,
     get_api_analysis,
+    get_cached_explanation,
     load_snapshot_by_id,
     save_api_analysis,
+    save_cached_explanation,
 )
 
 logger = logging.getLogger(__name__)
@@ -265,8 +268,22 @@ def create_app() -> FastAPI:
 
     @router.post("/explanations", response_model=ExplanationResult)
     def create_explanation(body: CreateExplanationRequest) -> JSONResponse:
-        """Nạp kết quả + graph đúng provenance và gọi facade `explain_analysis`."""
+        """Nạp kết quả + graph đúng provenance, kiểm tra cache rồi gọi facade `explain_analysis`."""
         analysis, graph_result = get_api_analysis(body.analysis_id)
+        effective_model = (body.model or load_settings().ollama_model).strip()
+        cache_key = explanation_cache_key(
+            analysis_id=analysis.analysis_id,
+            selected_finding_ids=body.selected_finding_ids,
+            model_id=effective_model,
+            prompt_version=EXPLANATION_FACADE_PROMPT_VERSION,
+            question=body.question,
+        )
+        cached = get_cached_explanation(cache_key)
+        if cached is not None:
+            return _json_utf8(
+                cached.model_dump(mode="json"),
+                headers={"X-Explanation-Cache": "HIT"},
+            )
         explanation = explain_analysis(
             ExplanationRequest(
                 analysis=analysis,
@@ -276,7 +293,17 @@ def create_app() -> FastAPI:
             question=body.question,
             model=body.model,
         )
-        return _json_utf8(explanation.model_dump(mode="json"))
+        if explanation.status == "ok":
+            save_cached_explanation(
+                cache_key,
+                explanation,
+                selected_finding_ids=body.selected_finding_ids,
+                question=body.question,
+            )
+        return _json_utf8(
+            explanation.model_dump(mode="json"),
+            headers={"X-Explanation-Cache": "MISS"},
+        )
 
     application.include_router(router)
     return application

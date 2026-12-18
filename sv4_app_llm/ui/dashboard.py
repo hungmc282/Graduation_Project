@@ -171,7 +171,7 @@ def main():
             elif page == "Phân tích":
                 analysis_page(workspace, envelope, reason, before)
             else:
-                reports_page(envelope)
+                reports_page(envelope, workspace)
         if assistant is not None:
             with assistant:
                 render_assistant(workspace, envelope, before)

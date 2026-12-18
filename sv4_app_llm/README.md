@@ -21,7 +21,7 @@ Nếu chưa cài/đồng bộ thư viện, chạy `uv sync --locked` ở thư m�
 | Tài sản | Xem snapshot hoặc thêm/sửa hồ sơ thủ công, khai báo kết nối |
 | Dữ liệu | Upload/kiểm tra/lưu dataset, xem findings và tải JSON |
 | Phân tích | Chọn đích, vá một/nhóm findings, tính lại rủi ro và đường đi |
-| Báo cáo | Lưu kết quả, xuất JSON/Markdown, xem lịch sử và dữ liệu cũ |
+| Báo cáo | Lưu kết quả, xuất PDF/CSV/Markdown/JSON (Quản trị & Kỹ thuật), xem lịch sử |
 
 Chọn dữ liệu ở thanh bên. Mặc định dùng **Mẫu · Một đường tới DB** để thử ngay.
 Mẫu là dữ liệu giả lập, không trộn vào hồ sơ của người dùng.
@@ -94,7 +94,7 @@ sv4_app_llm/
 ├── llm/                   # Kết nối Ollama, prompt dữ liệu và báo cáo
 ├── adapters/              # Bộ nối SV1
 ├── storage/               # SQLite cục bộ
-├── reports/               # Xuất JSON/Markdown
+├── reports/               # Xuất PDF/CSV/Markdown/JSON (Quản trị & Kỹ thuật)
 └── tests/                 # Kiểm thử đơn vị SV4
 ```
 
