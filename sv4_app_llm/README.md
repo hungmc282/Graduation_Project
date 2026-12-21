@@ -91,7 +91,7 @@ sv4_app_llm/
 │   ├── assistant.py       # Ngữ cảnh/câu hỏi AI gắn với đúng kết quả
 │   ├── assistant_facts.py # Bằng chứng trước/sau và kiểm tra nội dung hiển thị
 │   └── enterprise.py      # Hồ sơ và snapshot người dùng
-├── llm/                   # Kết nối Ollama, prompt dữ liệu và báo cáo
+├── llm/                   # Kết nối Ollama, trích xuất thuộc tính tài sản, prompt dữ liệu và báo cáo
 ├── adapters/              # Bộ nối SV1
 ├── storage/               # SQLite cục bộ
 ├── reports/               # Xuất PDF/CSV/Markdown/JSON (Quản trị & Kỹ thuật)
