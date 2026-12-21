@@ -6,6 +6,7 @@ import json
 import streamlit as st
 
 from sv4_app_llm.reports.export import export_csv, export_json, export_markdown, export_pdf
+from sv4_app_llm.services.dashboard_metrics import build_high_risk_assets, build_risk_trend
 from sv4_app_llm.services.enterprise import (
     delete_enterprise_asset,
     delete_input_dataset,
@@ -112,6 +113,91 @@ def ranking(envelope, prefix, workspace=None):
     st.caption("Thử vá là mô phỏng trên dữ liệu, chưa cài bản vá lên máy thật.")
 
 
+def render_high_risk_assets(workspace, envelope):
+    """Bảng xếp hạng tài sản rủi ro cao dựa trực tiếp trên node_strengths & target_details của SV3."""
+    rows = build_high_risk_assets(workspace, envelope)
+    if not rows:
+        st.caption("Chưa có dữ liệu tài sản để xếp hạng.")
+        return
+    st.dataframe(
+        [
+            {
+                "Tài sản": r["display_name"],
+                "Vai trò": r["role"],
+                "Quan trọng / 5": "—" if r["criticality"] is None else r["criticality"],
+                "Chỉ số tiếp cận (SV3)": f"{r['node_strength_index']:.2f}",
+                "Rủi ro đích": (
+                    "—" if r["target_weighted_risk"] is None else f"{r['target_weighted_risk']:.2f}"
+                ),
+                "Đường đi qua": r["paths_through"],
+                "Lỗ hổng": r["finding_count"],
+                "Giảm rủi ro tối đa": f"{r['max_remediation_impact']:.2f}",
+            }
+            for r in rows
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+    st.caption(
+        "Chỉ số tiếp cận và rủi ro đích lấy trực tiếp từ SV3 (thang tương đối 0–100, không phải xác suất)."
+    )
+
+
+def render_risk_trend(workspace, envelope, before=None, *, key_prefix="analysis"):
+    """Biểu đồ xu hướng rủi ro qua lịch sử phân tích đã lưu và mô phỏng vá hiện tại."""
+    dataset = workspace.get("dataset")
+    if not dataset or not envelope:
+        return
+    points = build_risk_trend(
+        dataset["dataset_id"],
+        envelope,
+        baseline_envelope=before,
+    )
+    head_col, btn_col = st.columns([3.2, 1.5], vertical_alignment="center")
+    head_col.caption(
+        "Theo dõi thay đổi điểm rủi ro qua các mốc đã lưu (kể cả snapshot v1/v2) và mô phỏng vá."
+    )
+    analysis = envelope["report"]["analysis"]
+    if btn_col.button(
+        "Lưu mốc hiện tại",
+        key=f"rd_save_trend_{key_prefix}",
+        width="stretch",
+    ):
+        patched = analysis.get("patched_finding_ids") or []
+        suffix = f" (vá {', '.join(patched)})" if patched else ""
+        save_record("analysis", f"Phân tích {analysis['dataset_id']}{suffix}", envelope)
+        st.session_state["rd_notice"] = "Đã lưu mốc phân tích hiện tại vào xu hướng rủi ro."
+        st.rerun()
+
+    if len(points) >= 2:
+        chart_data = {
+            "Điểm rủi ro": [p["risk_score"] for p in points],
+            "Số đường tới đích": [p["path_count"] for p in points],
+        }
+        st.line_chart(chart_data, height=220)
+    else:
+        st.info(
+            "Đang có 1 mốc hiện tại. Hãy bấm **Lưu mốc hiện tại** hoặc **Thử vá** một lỗ hổng để xem đường xu hướng giảm rủi ro."
+        )
+
+    st.dataframe(
+        [
+            {
+                "Mốc": p["step"],
+                "Nhãn": p["label"],
+                "Bộ dữ liệu": p["dataset_id"],
+                "Điểm rủi ro": f"{p['risk_score']:.2f}",
+                "Đường tới đích": p["path_count"],
+                "Đã vá": p["patched_findings"],
+                "Nguồn": p["source"],
+            }
+            for p in points
+        ],
+        hide_index=True,
+        width="stretch",
+    )
+
+
 def overview(workspace, envelope, reason, before=None):
     cols = st.columns(3)
     cols[0].metric("Tài sản", len(workspace["assets"]))
@@ -136,6 +222,12 @@ def overview(workspace, envelope, reason, before=None):
             render_graph(workspace, envelope, before, compact=True)
             with st.expander("Danh sách đường và bằng chứng"):
                 path_view(envelope)
+        with st.container(border=True):
+            st.subheader("Tài sản rủi ro cao", anchor=False)
+            render_high_risk_assets(workspace, envelope)
+        with st.container(border=True):
+            st.subheader("Xu hướng rủi ro", anchor=False)
+            render_risk_trend(workspace, envelope, before, key_prefix="overview")
         st.caption("Dữ liệu giả lập được ghi rõ. Điểm 0 không xác nhận toàn hệ thống an toàn.")
     else:
         with st.expander("Dữ liệu cần có để phân tích"):
@@ -361,6 +453,12 @@ def analysis_page(workspace, envelope, reason, before):
     with st.container(border=True, key="rd_ranking_panel"):
         st.subheader("Ưu tiên khắc phục", anchor=False)
         ranking(envelope, "analysis", workspace)
+    with st.container(border=True, key="rd_high_risk_assets_panel"):
+        st.subheader("Tài sản rủi ro cao (High-Risk Assets)", anchor=False)
+        render_high_risk_assets(workspace, envelope)
+    with st.container(border=True, key="rd_risk_trend_panel"):
+        st.subheader("Xu hướng rủi ro (Risk Trend)", anchor=False)
+        render_risk_trend(workspace, envelope, before, key_prefix="analysis")
     with st.expander("Chọn tài sản đích và mô phỏng vá", expanded=False):
         targets = st.multiselect(
             "Tài sản cần bảo vệ",
