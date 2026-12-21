@@ -103,6 +103,37 @@ def start_dot(dataset, entries, targets, patched, colors):
     return lines
 
 
+def format_edge_vulnerability_label(finding_id, findings_by_id):
+    """Hiển thị mã finding kèm CVE/vulnerability_id trực tiếp trên cạnh đồ thị."""
+    if not finding_id:
+        return "Quyền truy cập"
+    finding = findings_by_id.get(finding_id)
+    if not finding:
+        return finding_id
+    vuln_id = (finding.get("vulnerability_id") or "").strip()
+    if vuln_id and vuln_id != finding_id:
+        return f"{finding_id} · {vuln_id}"
+    return finding_id
+
+
+def format_edge_tooltip(rule, findings_by_id, services_by_id):
+    finding_id = rule.get("required_finding_id")
+    if not finding_id:
+        return f"{rule['rule_id']} · Quyền truy cập ({rule['source_asset_id']} → {rule['target_asset_id']})"
+    finding = findings_by_id.get(finding_id, {})
+    parts = [rule["rule_id"], finding_id]
+    vuln_id = (finding.get("vulnerability_id") or "").strip()
+    if vuln_id:
+        parts.append(vuln_id)
+    cvss = finding.get("cvss_score")
+    if cvss is not None:
+        parts.append(f"CVSS {cvss:.1f}")
+    svc = services_by_id.get(finding.get("service_id") or "")
+    if svc:
+        parts.append(f"{svc['protocol']}/{svc['port']}")
+    return " · ".join(parts)
+
+
 def attack_dot(dataset, graph, baseline=None, *, dark=False):
     """Colors are derived solely from returned current/baseline target paths."""
     baseline = baseline or graph
@@ -118,6 +149,7 @@ def attack_dot(dataset, graph, baseline=None, *, dark=False):
     active_ids = {r for p in graph["paths"] for r in p["rule_ids"]}
     original_ids = {r for p in baseline["paths"] for r in p["rule_ids"]}
     rules = {r["rule_id"]: r for r in dataset["exploit_rules"]}
+    findings_by_id = {f["finding_id"]: f for f in dataset.get("findings", [])}
     if not (active_ids | original_ids) <= set(rules):
         raise ValueError("Đường tấn công tham chiếu điều kiện không có trong dataset.")
     lines = start_dot(dataset, graph["entry_point_ids"], graph["target_asset_ids"], patched, colors)
@@ -125,6 +157,10 @@ def attack_dot(dataset, graph, baseline=None, *, dark=False):
         rule = rules[rid]
         finding = rule["required_finding_id"]
         label = finding or "Quyền truy cập"
+        if finding:
+            vuln_id = (findings_by_id.get(finding, {}).get("vulnerability_id") or "").strip()
+            if vuln_id and vuln_id != finding:
+                label += "\n" + vuln_id
         if rid in active_ids:
             color, style, width = colors["active"], "solid", 2.5
         elif finding in patched:
@@ -198,7 +234,22 @@ def render_graph(workspace, envelope=None, baseline=None, *, compact=False):
         label = f"Sơ đồ đường tấn công: còn {len(graph['paths'])} đường tới {', '.join(graph['target_asset_ids'])}."
         active_ids = {rid for path in graph["paths"] for rid in path["rule_ids"]}
         original_ids = {rid for path in original["paths"] for rid in path["rule_ids"]}
+        strongest_path_ids = {
+            pid
+            for target_item in envelope["report"]["details"]
+            .get("before", {})
+            .get("target_details", [])
+            for pid in target_item.get("strongest_path_ids", [])
+        }
+        critical_rule_ids = {
+            rid
+            for path in graph["paths"]
+            if path["path_id"] in strongest_path_ids
+            for rid in path["rule_ids"]
+        }
         rules = {r["rule_id"]: r for r in dataset["exploit_rules"]}
+        findings_by_id = {f["finding_id"]: f for f in dataset.get("findings", [])}
+        services_by_id = {s["service_id"]: s for s in dataset.get("services", [])}
         visible = set(graph["entry_point_ids"]) | set(graph["target_asset_ids"])
         edges = []
         for rid in sorted(active_ids | original_ids):
@@ -210,8 +261,11 @@ def render_graph(workspace, envelope=None, baseline=None, *, compact=False):
                     "id": rid,
                     "source": rule["source_asset_id"],
                     "target": rule["target_asset_id"],
-                    "label": finding or "Quyền truy cập",
+                    "label": format_edge_vulnerability_label(finding, findings_by_id),
+                    "tooltip": format_edge_tooltip(rule, findings_by_id, services_by_id),
                     "finding": bool(finding),
+                    "attack": True,
+                    "critical": rid in critical_rule_ids and rid in active_ids,
                     "blocked": finding in graph["patched_finding_ids"],
                     "inactive": rid not in active_ids,
                 }
@@ -224,6 +278,10 @@ def render_graph(workspace, envelope=None, baseline=None, *, compact=False):
                 targets=graph["target_asset_ids"],
                 names=asset_labels(dataset),
             )
+        )
+        st.caption(
+            "Đỏ đậm: đường tấn công trọng yếu (mạnh nhất) · Cam đậm: đường tấn công phụ (vẫn dẫn tới đích) · "
+            "Nét đứt đỏ: đã chặn do mô phỏng vá · Nét đứt xám: không còn trên đường tới đích."
         )
         details = st.expander("Chi tiết graph, tài sản và bằng chứng")
         with details:
