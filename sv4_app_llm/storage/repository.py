@@ -63,3 +63,16 @@ def update_record(record_id, kind, title, payload, path=DATABASE_PATH):
         )
         if cursor.rowcount != 1:
             raise ValueError("Không tìm thấy hồ sơ website.")
+
+
+def delete_record(record_id, kind, path=DATABASE_PATH):
+    """Delete a user-owned draft/asset or locally stored input dataset; report snapshots stay immutable."""
+    if kind not in ("enterprise_asset", "enterprise_connection", "input_dataset"):
+        raise ValueError("Chỉ cho phép xóa tài sản, kết nối hoặc snapshot đầu vào đã lưu.")
+    with connection(path) as db:
+        cursor = db.execute(
+            "DELETE FROM records WHERE id=? AND kind=?",
+            (record_id, kind),
+        )
+        if cursor.rowcount != 1:
+            raise ValueError("Không tìm thấy bản ghi để xóa.")

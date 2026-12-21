@@ -4,7 +4,13 @@ from uuid import uuid4
 
 from common.schemas import Asset
 from sv4_app_llm.service import dataset_fingerprint, inspect_sv1_dataset
-from sv4_app_llm.storage.repository import get_record, list_records, save_record, update_record
+from sv4_app_llm.storage.repository import (
+    delete_record,
+    get_record,
+    list_records,
+    save_record,
+    update_record,
+)
 
 ASSET_TYPES = {
     "web_server": "Máy chủ web / website",
@@ -145,3 +151,19 @@ def store_input_dataset(content=None):
     return save_record(
         "input_dataset", dataset["dataset_id"], {"dataset": dataset, "dataset_hash": digest}
     )
+
+
+def delete_enterprise_asset(record_id):
+    record = get_record(record_id)
+    if record["kind"] != "enterprise_asset":
+        raise ValueError("Bản ghi không phải tài sản doanh nghiệp.")
+    asset_id = record["payload"]["asset"]["asset_id"]
+    delete_record(record_id, "enterprise_asset")
+    for conn in records_of("enterprise_connection"):
+        payload = conn["payload"]
+        if payload.get("source_asset_id") == asset_id or payload.get("target_asset_id") == asset_id:
+            delete_record(conn["id"], "enterprise_connection")
+
+
+def delete_input_dataset(record_id):
+    delete_record(record_id, "input_dataset")

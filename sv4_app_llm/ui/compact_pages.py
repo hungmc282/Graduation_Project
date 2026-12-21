@@ -7,12 +7,14 @@ import streamlit as st
 
 from sv4_app_llm.reports.export import export_csv, export_json, export_markdown, export_pdf
 from sv4_app_llm.services.enterprise import (
+    delete_enterprise_asset,
+    delete_input_dataset,
     records_of,
     save_declared_connection,
     store_input_dataset,
 )
 from sv4_app_llm.storage.repository import get_record, list_records, save_record
-from sv4_app_llm.ui.asset_form import asset_form
+from sv4_app_llm.ui.asset_form import asset_form, render_asset_extraction
 from sv4_app_llm.ui.graph_view import render_graph
 
 
@@ -147,14 +149,41 @@ def overview(workspace, envelope, reason, before=None):
                 st.write(f"{label}: {len(workspace[key])} bản ghi")
 
 
+def _is_saved_snapshot(scope_id):
+    return bool(scope_id) and scope_id != "manual" and not str(scope_id).startswith("sample-")
+
+
+def _delete_snapshot_action(scope_id, dataset_id):
+    delete_input_dataset(scope_id)
+    st.session_state.pop("rd_extract_state", None)
+    st.session_state["rd_next_scope"] = "sample-chain"
+    st.session_state["rd_notice"] = f"Đã xóa snapshot `{dataset_id}` khỏi bộ nhớ cục bộ."
+    st.rerun()
+
+
 def inventory(workspace, scope_id):
     if scope_id == "manual":
         with st.expander("Thêm tài sản", expanded=not workspace["assets"]):
             asset_form()
     else:
-        st.caption(
-            "Snapshot đang xem chỉ đọc. Chọn Hồ sơ của tôi ở thanh bên để thêm hoặc sửa tài sản."
-        )
+        if _is_saved_snapshot(scope_id) and workspace.get("dataset"):
+            info_col, del_col = st.columns([3.5, 1.5], vertical_alignment="center")
+            info_col.caption(
+                "Snapshot đã lưu chỉ đọc (dữ liệu gốc giữ nguyên). Bạn có thể xóa snapshot này nếu không dùng nữa."
+            )
+            if del_col.button(
+                "Xóa snapshot này",
+                key="rd_delete_snapshot_inv",
+                width="stretch",
+            ):
+                try:
+                    _delete_snapshot_action(scope_id, workspace["dataset"]["dataset_id"])
+                except ValueError as error:
+                    st.error(str(error))
+        else:
+            st.caption(
+                "Snapshot đang xem chỉ đọc. Chọn Hồ sơ của tôi ở ô Bộ dữ liệu để thêm hoặc sửa tài sản."
+            )
     if st.session_state.get("enterprise-notice"):
         st.success(st.session_state.pop("enterprise-notice"))
     if workspace["assets"]:
@@ -175,11 +204,24 @@ def inventory(workspace, scope_id):
         )
         if scope_id == "manual":
             records = records_of("enterprise_asset")
-            chosen = st.selectbox(
-                "Tài sản cần chỉnh sửa", records, format_func=lambda r: r["title"]
+            pick_col, del_col = st.columns([3.5, 1.5], vertical_alignment="bottom")
+            chosen = pick_col.selectbox(
+                "Tài sản cần chỉnh sửa hoặc xóa",
+                records,
+                format_func=lambda r: r["title"],
+                key="rd_pick_asset_manage",
             )
+            if del_col.button("Xóa tài sản đã chọn", key="rd_delete_asset", width="stretch"):
+                try:
+                    delete_enterprise_asset(chosen["id"])
+                    st.session_state["enterprise-notice"] = f"Đã xóa tài sản `{chosen['title']}`."
+                    st.rerun()
+                except ValueError as error:
+                    st.error(str(error))
             with st.expander("Chỉnh sửa tài sản đã chọn"):
                 asset_form(chosen)
+        elif workspace.get("dataset"):
+            render_asset_extraction(workspace)
     else:
         st.info("Chưa có tài sản trong hồ sơ. Bắt đầu bằng Thêm tài sản.")
     with st.expander("Dịch vụ và kết nối"):
@@ -223,7 +265,7 @@ def inventory(workspace, scope_id):
         )
 
 
-def data_page(workspace):
+def data_page(workspace, scope_id=None):
     with st.container(border=True):
         st.subheader("Nhập bộ dữ liệu", anchor=False)
         uploaded = st.file_uploader("Chọn dataset.json", type="json", key="rd_upload")
@@ -265,12 +307,20 @@ def data_page(workspace):
                 hide_index=True,
                 width="stretch",
             )
-        st.download_button(
+        action_cols = st.columns([2, 1.5])
+        action_cols[0].download_button(
             "Tải dataset đã kiểm tra",
             json.dumps(workspace["dataset"], ensure_ascii=False, indent=2),
             "dataset.json",
             "application/json",
         )
+        if _is_saved_snapshot(scope_id) and action_cols[1].button(
+            "Xóa snapshot đã lưu này", key="rd_delete_snapshot_data"
+        ):
+            try:
+                _delete_snapshot_action(scope_id, workspace["dataset"]["dataset_id"])
+            except ValueError as error:
+                st.error(str(error))
         with st.expander("Xem dữ liệu gốc và bằng chứng"):
             st.json(workspace["dataset"])
     else:

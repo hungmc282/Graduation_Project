@@ -167,7 +167,7 @@ def main():
             elif page == "Tài sản":
                 inventory(workspace, scope)
             elif page == "Dữ liệu":
-                data_page(workspace)
+                data_page(workspace, scope)
             elif page == "Phân tích":
                 analysis_page(workspace, envelope, reason, before)
             else:
