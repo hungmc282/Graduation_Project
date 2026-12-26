@@ -1,0 +1,115 @@
+name: graduation-project
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-vulnintel}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Dat POSTGRES_PASSWORD trong file .env truoc khi chay docker compose}
+      POSTGRES_DB: ${POSTGRES_DB:-vulnintel}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      APP_ENV: docker
+      APP_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-vulnintel}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vulnintel}
+    command: ["python", "-m", "sv1_data.db", "migrate"]
+
+  api:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-docker}
+      APP_DATA_DIR: /app/data/samples
+      APP_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-vulnintel}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vulnintel}
+      APP_OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      APP_OLLAMA_MODEL: ${APP_OLLAMA_MODEL:-qwen4:35b-a3b}
+      APP_LLM_TIMEOUT_SECONDS: ${APP_LLM_TIMEOUT_SECONDS:-180}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    command: ["uvicorn", "sv4_app_llm.api:app", "--host", "0.0.0.0", "--port", "8000"]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  dashboard:
+    build:
+      context: ..
+      dockerfile: deployment/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      APP_ENV: ${APP_ENV:-docker}
+      APP_DATA_DIR: /app/data/samples
+      APP_DATABASE_URL: postgresql+psycopg2://${POSTGRES_USER:-vulnintel}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-vulnintel}
+      APP_OLLAMA_BASE_URL: ${DOCKER_OLLAMA_BASE_URL:-http://host.docker.internal:11434}
+      APP_OLLAMA_MODEL: ${APP_OLLAMA_MODEL:-qwen4:35b-a3b}
+      APP_LLM_TIMEOUT_SECONDS: ${APP_LLM_TIMEOUT_SECONDS:-180}
+      APP_LOG_LEVEL: ${APP_LOG_LEVEL:-INFO}
+      APP_HISTORY_DB: /app/data/local/sv4.sqlite3
+    ports:
+      - "127.0.0.1:${DASHBOARD_PORT:-8501}:8501"
+    volumes:
+      - sv4_local_data:/app/data/local
+    command:
+      [
+        "streamlit",
+        "run",
+        "sv4_app_llm/app.py",
+        "--server.address=0.0.0.0",
+        "--server.port=8501",
+        "--server.headless=true",
+      ]
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  pgdata:
+  sv4_local_data:
