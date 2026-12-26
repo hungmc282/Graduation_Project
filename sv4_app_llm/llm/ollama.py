@@ -51,7 +51,7 @@ def ask_ollama(system_prompt, context, *, model=None, response_schema=None):
         "model": model,
         "stream": False,
         "think": False,
-        "options": {"num_ctx": 16384, "num_predict": 700, "temperature": 0.2},
+        "options": {"num_ctx": 16384, "num_predict": 1536, "temperature": 0.2},
         "messages": [
             {"role": "system", "content": system_prompt},
             {

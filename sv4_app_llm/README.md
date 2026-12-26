@@ -11,7 +11,7 @@ ollama serve
 ```
 Nếu chưa cài/đồng bộ thư viện, chạy `uv sync --locked` ở thư mục gốc `Graduation_Project`.
 Ứng dụng mở tại http://localhost:8501. Nếu Ollama đã mở thì không cần chạy lại
-`ollama serve`. Không tải thêm model. Model đang có trên máy: `qwen3.5:35b`.
+`ollama serve`. Không tải thêm model. Model mặc định đã kiểm chứng trên máy: `qwen4:35b-a3b`.
 
 ## Năm mục chính
 
@@ -55,7 +55,7 @@ hoặc ID không hợp lệ bị chặn. Đây là phần diễn giải có ki�
 phải xác nhận mô hình rủi ro hay giả định lab đúng với thực tế. Giải thích đầu vào
 khi chưa phân tích vẫn là nội dung AI cần người dùng đối chiếu.
 
-Biến môi trường tùy chọn (cấu hình tập trung tại `common/config.py`): `APP_OLLAMA_MODEL` (mặc định `qwen3.5:35b`),
+Biến môi trường tùy chọn (cấu hình tập trung tại `common/config.py`): `APP_OLLAMA_MODEL` (mặc định `qwen4:35b-a3b`),
 `APP_OLLAMA_BASE_URL` (mặc định `http://127.0.0.1:11434`),
 `APP_LLM_TIMEOUT_SECONDS` (mặc định `120`, có thể đặt `180` cho model lớn), `APP_HISTORY_DB` (SQLite local).
 Ứng dụng không tự nạp `.env`. Chỉ gửi dữ liệu tới Ollama đã cấu hình khi bấm nút.
@@ -108,4 +108,4 @@ Các phần chờ phát triển không được dựng thành hàng loạt thẻ
 ```
 
 Test mặc định dùng AI mock, không gọi mạng/model thật. Đã kiểm tra riêng một câu hỏi
-thực tế với `qwen3.5:35b` trên Ollama local. SQLite của người dùng không bị thay thế.
+thực tế với `qwen4:35b-a3b` trên Ollama local. SQLite của người dùng không bị thay thế.
